@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Kyiv City Express — розклад</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg:#0f172a; --card:rgba(30,41,59,.88); --bd:rgba(148,163,184,.22); --text:#f8fafc; --muted:#94a3b8;
+      --green:#34d399; --amber:#fbbf24; --red:#f87171; --blue:#60a5fa;
+    }
+    body.light { --bg:#eef2ff; --card:rgba(255,255,255,.92); --bd:rgba(15,23,42,.12); --text:#0f172a; --muted:#475569;
+      --green:#047857; --amber:#b45309; --red:#b91c1c; --blue:#1d4ed8; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; padding:16px; color:var(--text);
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+      background:radial-gradient(circle at 15% 10%,rgba(16,185,129,.2),transparent 45%),
+                 radial-gradient(circle at 85% 20%,rgba(59,130,246,.2),transparent 45%),var(--bg); }
+    .wrap { max-width:640px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+    .card { padding:14px 16px; border-radius:18px; background:var(--card); border:1px solid var(--bd); backdrop-filter:blur(12px); }
+    .header { display:flex; align-items:center; justify-content:space-between; }
+    .title { font-size:1.2rem; font-weight:700; }
+    .switch { width:56px; height:30px; border-radius:999px; border:1px solid var(--bd); background:rgba(15,23,42,.45); position:relative; cursor:pointer; padding:0; }
+    .switch::after { content:"🌙"; position:absolute; top:2px; left:3px; width:24px; height:24px; border-radius:50%; background:#f8fafc; color:#0f172a; display:grid; place-items:center; font-size:13px; transition:transform .2s; }
+    body.light .switch::after { content:"☀️"; transform:translateX(25px); }
+    h2 { margin:0 0 10px; font-size:1rem; }
+    .pick { display:grid; grid-template-columns:1fr auto 1fr; gap:8px; align-items:end; }
+    label { display:flex; flex-direction:column; gap:4px; font-size:.78rem; color:var(--muted); }
+    select { width:100%; padding:11px 10px; border-radius:12px; border:1px solid var(--bd); background:rgba(15,23,42,.35); color:var(--text); font-size:.95rem; }
+    body.light select { background:#fff; }
+    button, .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; width:100%; padding:13px 16px; border-radius:14px; border:none; font-size:.98rem; font-weight:700; color:#fff; text-decoration:none; cursor:pointer; }
+    .swap { width:44px; padding:11px 0; background:rgba(148,163,184,.25); }
+    .refresh { background:linear-gradient(135deg,#2563eb,#3b82f6); }
+    .tickets { background:linear-gradient(135deg,#059669,#10b981); }
+    .tg { background:linear-gradient(135deg,#0284c7,#0ea5e9); }
+    .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .muted { color:var(--muted); font-size:.88rem; line-height:1.4; }
+    .dir { padding:10px 12px; border-radius:12px; border:1px solid var(--bd); margin-top:8px; font-size:.88rem; line-height:1.45; }
+    .dir b { display:block; margin-bottom:2px; }
+    .dir.best { border-color:var(--green); }
+    .train { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--bd); font-size:.95rem; }
+    .train:first-of-type { border-top:none; }
+    .code { color:var(--muted); font-size:.8rem; }
+    .badge { display:inline-block; margin-left:4px; padding:1px 7px; border-radius:999px; font-size:.72rem; font-weight:700; background:rgba(148,163,184,.25); }
+    .notice { padding:10px 12px; border-radius:12px; border:1px solid var(--bd); margin-top:8px; font-size:.88rem; line-height:1.4; }
+    .notice.cancel { border-color:var(--red); } .notice.delay { border-color:var(--amber); }
+    .notice.change { border-color:var(--amber); } .notice.extra { border-color:var(--green); }
+    .meta { display:flex; justify-content:space-between; gap:8px; margin-top:4px; font-size:.76rem; color:var(--muted); }
+    .meta a { color:var(--blue); text-decoration:none; }
+    .tag { font-weight:700; } .cancel .tag { color:var(--red); } .delay .tag, .change .tag { color:var(--amber); } .extra .tag { color:var(--green); }
+    .warn { display:none; padding:10px 14px; border-radius:14px; background:rgba(245,158,11,.14); border:1px solid rgba(245,158,11,.45); color:var(--amber); font-size:.88rem; }
+    details summary { cursor:pointer; font-weight:700; }
+    .st { display:flex; justify-content:space-between; padding:5px 0; border-top:1px solid var(--bd); font-size:.9rem; }
+    .st:first-of-type { border-top:none; }
+    .footer { text-align:center; font-size:.8rem; color:var(--muted); padding:2px 0 12px; line-height:1.45; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card header">
+    <div class="title">🚆 Kyiv City Express</div>
+    <button id="themeToggle" class="switch" type="button" aria-label="Змінити тему"></button>
+  </div>
+
+  <div id="warn" class="warn"></div>
+
+  <div class="card">
+    <h2>Маршрут</h2>
+    <div class="pick">
+      <label>Звідки<select id="from"></select></label>
+      <button id="swap" class="swap" type="button" aria-label="Поміняти місцями">⇄</button>
+      <label>Куди<select id="to"></select></label>
+    </div>
+    <div id="routeOut"></div>
+  </div>
+
+  <div class="card">
+    <h2>Найближчі рейси</h2>
+    <div id="trainsOut" class="muted">Оберіть станції.</div>
+  </div>
+
+  <div class="card">
+    <h2>Оголошення перевізника</h2>
+    <div id="noticesOut" class="muted">Завантаження…</div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>Усі станції та пересадки</summary>
+      <div id="stationsOut" style="margin-top:8px"></div>
+    </details>
+  </div>
+
+  <button id="refreshBtn" class="refresh" type="button">↻ Оновити</button>
+  <div class="row">
+    <a class="btn tickets" href="https://app.uz.gov.ua/start" target="_blank" rel="noopener">🎫 Квиток</a>
+    <a class="btn tg" href="https://t.me/kyiv_city_express" target="_blank" rel="noopener">✈️ Telegram</a>
+  </div>
+  <div class="footer">
+    Підтримка: <a href="tel:0800503111" style="color:var(--blue)">0 800 503 111</a> •
+    <a href="https://kyivcityexpress.uz.gov.ua" target="_blank" rel="noopener" style="color:var(--blue)">офіційний сайт</a><br />
+    <span id="footerInfo">Очікування даних…</span>
+  </div>
+</div>
+
+<script src="./planner.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const KIND = { cancel: "Скасування", delay: "Затримка", change: "Зміни", extra: "Додатково", info: "Інформація" };
+  let schedule = null, notices = null;
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+
+  function ago(ts) {
+    const m = Math.floor((Date.now() - new Date(ts).getTime()) / 60000);
+    if (!ts || isNaN(m) || m < 0) return "";
+    if (m < 1) return "щойно";
+    if (m < 60) return `${m} хв тому`;
+    const h = Math.floor(m / 60);
+    return h < 24 ? `${h} год ${m % 60} хв тому` : `${Math.floor(h / 24)} д ${h % 24} год тому`;
+  }
+
+  // Поточний час у Києві (хвилини від півночі і день тижня 1=пн … 7=нд)
+  function kyivNow() {
+    const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Kyiv", hour: "2-digit", minute: "2-digit", hourCycle: "h23", weekday: "short" })
+      .formatToParts(new Date()).reduce((a, x) => (a[x.type] = x.value, a), {});
+    const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday];
+    return { min: Number(p.hour) * 60 + Number(p.minute), wd };
+  }
+
+  const badges = (b) => b.map((x) => `<span class="badge">${esc(x)}</span>`).join("");
+
+  function fillSelects() {
+    const opts = KCE.STATIONS.map((s) => `<option>${esc(s.name)}</option>`).join("");
+    $("from").innerHTML = opts; $("to").innerHTML = opts;
+    $("from").value = localStorage.getItem("kce_from") || "Святошин";
+    $("to").value = localStorage.getItem("kce_to") || "Дарниця";
+    $("stationsOut").innerHTML = KCE.STATIONS.map((s, i) =>
+      `<div class="st"><span>${i + 1}. ${esc(s.name)}</span><span>${badges(s.badges)}</span></div>`).join("");
+  }
+
+  function renderRoute() {
+    const from = $("from").value, to = $("to").value;
+    localStorage.setItem("kce_from", from); localStorage.setItem("kce_to", to);
+    const r = KCE.route(from, to);
+    if (!r) { $("routeOut").innerHTML = '<div class="muted" style="margin-top:8px">Оберіть різні станції.</div>'; $("trainsOut").textContent = "Оберіть різні станції."; return; }
+    const shorter = r.forward.length <= r.backward.length ? "forward" : "backward";
+    const card = (key, title) => `<div class="dir ${key === shorter ? "best" : ""}"><b>${title}: ${r[key].length - 1} зуп.${key === shorter ? " • коротше" : ""}</b>${r[key].map(esc).join(" → ")}</div>`;
+    $("routeOut").innerHTML = card("forward", "За порядком станцій") + card("backward", "У зворотному напрямку");
+    renderTrains(from, to);
+  }
+
+  function renderTrains(from, to) {
+    const out = $("trainsOut");
+    if (!schedule || !schedule.trains || !schedule.trains.length) {
+      out.innerHTML = 'Розклад ще не завантажено в застосунок. Точний розклад дивіться на <a style="color:var(--blue)" href="https://kyivcityexpress.uz.gov.ua" target="_blank" rel="noopener">офіційному сайті</a>.';
+      return;
+    }
+    const now = kyivNow();
+    const list = KCE.nextTrains(schedule, from, to, now.min, now.wd, 6);
+    if (!list.length) { out.textContent = "На сьогодні рейсів за цим напрямком більше немає (або в розкладі немає прямого рейсу)."; return; }
+    out.innerHTML = list.map((t) => `<div class="train"><span><b>${esc(t.dep)}</b> → ${esc(t.arr)} <span class="code">${esc(t.code)}</span></span><span class="muted">${t.dur} хв • ${t.stops} зуп.</span></div>`).join("");
+  }
+
+  function renderNotices() {
+    const box = $("noticesOut"), warn = $("warn");
+    if (!notices) { box.textContent = "Не вдалося завантажити оголошення."; return; }
+    if (notices.error) { warn.textContent = `Канал ${notices.channel || ""} не відповів (${notices.error}) — показано попередні оголошення`; warn.style.display = "block"; }
+    else warn.style.display = "none";
+    const list = notices.notices || [];
+    box.innerHTML = list.length ? list.slice(0, 8).map((n) => `
+      <div class="notice ${esc(n.kind)}">
+        <div><span class="tag">${esc(KIND[n.kind] || KIND.info)}</span> — ${esc(n.text)}</div>
+        <div class="meta"><span>${esc(n.time)} (${esc(ago(n.ts))})</span><a href="${esc(n.url)}" target="_blank" rel="noopener">Джерело</a></div>
+      </div>`).join("") : "Оголошень немає.";
+    $("footerInfo").textContent = `Перевірено: ${notices.checked_at || "—"}${schedule && schedule.updated ? " • Розклад від " + schedule.updated : ""}`;
+  }
+
+  async function getJson(name) {
+    const r = await fetch(`./${name}?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error(`${name}: HTTP ${r.status}`);
+    return r.json();
+  }
+
+  async function load() {
+    const btn = $("refreshBtn"); btn.disabled = true;
+    const [s, n] = await Promise.allSettled([getJson("schedule.json"), getJson("notices.json")]);
+    if (s.status === "fulfilled") schedule = s.value;
+    if (n.status === "fulfilled") notices = n.value;
+    else if (!notices) { $("warn").textContent = `Не вдалося завантажити оголошення (${n.reason.message}). Перевірте, що GitHub Pages збирається через Actions.`; $("warn").style.display = "block"; }
+    renderNotices(); renderRoute();
+    btn.disabled = false;
+  }
+
+  $("themeToggle").addEventListener("click", () => {
+    const light = !document.body.classList.contains("light");
+    document.body.classList.toggle("light", light);
+    localStorage.setItem("kce_theme", light ? "light" : "dark");
+  });
+  $("swap").addEventListener("click", () => { const f = $("from").value; $("from").value = $("to").value; $("to").value = f; renderRoute(); });
+  $("from").addEventListener("change", renderRoute);
+  $("to").addEventListener("change", renderRoute);
+  $("refreshBtn").addEventListener("click", load);
+
+  document.body.classList.toggle("light", localStorage.getItem("kce_theme") === "light");
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  fillSelects(); renderRoute(); load();
+  setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
